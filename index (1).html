@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuru Gürültü: jargon dedektörü</title>
+<meta name="description" content="Metnindeki klişeleri ve içi boş kurumsal sözleri bul, sadeleştir.">
+<meta property="og:title" content="Kuru Gürültü">
+<meta property="og:description" content="CV, LinkedIn yazısı veya README metnindeki boş lafları bul.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M5 0 10 9H0z' fill='%23ff4f8b'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--m:#24185f;--pembe:#ff4f8b;--turuncu:#ff9f1c;--turkuaz:#12b8a6;--mor:#8b5cf6;--sari:#ffd23f}
+*{box-sizing:border-box}
+body{margin:0;color:var(--m);font:16px/1.6 'Space Grotesk',system-ui,sans-serif;background:#eef3ff linear-gradient(#24185f12 1px,transparent 1px) 0 0/24px 24px;}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,#24185f12 1px,transparent 1px) 0 0/24px 24px}
+main{max-width:720px;margin:auto;padding:20px 16px 50px}
+header{position:relative;overflow:hidden;color:#fff;padding:28px 22px;border-radius:24px 4px;background:linear-gradient(125deg,var(--m),var(--mor) 55%,var(--pembe))}
+header h1{margin:0;font-size:2.3rem;line-height:1.1}
+header p{margin:8px 0 0;max-width:30em}
+header svg{display:block;width:150px;margin-bottom:8px}
+section{background:#fff;border:2px solid var(--m);border-radius:4px 20px;padding:16px;margin-top:18px;box-shadow:6px 6px 0 var(--turkuaz)}
+h2{margin:0 0 8px;font-size:1.1rem}
+textarea{width:100%;font:inherit;color:inherit;border:2px dashed var(--mor);border-radius:8px;padding:10px}
+button{font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--m);border-radius:30px;background:var(--sari);color:var(--m);padding:6px 16px;margin:6px 6px 0 0}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--pembe);outline-offset:2px}
+.ust{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#halka{width:120px;height:120px;border-radius:50%;display:grid;place-items:center}
+#halka b{background:#fff;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;font-size:2rem}
+#cikti{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}
+mark{font:inherit;color:inherit;border:0;border-bottom:3px solid;border-radius:4px;padding:0 3px;margin:0;cursor:pointer}
+.k{background:#ffd9e6;border-color:var(--pembe)}.j{background:#ffe9c7;border-color:var(--turuncu)}.x{background:#e9defe;border-color:var(--mor)}.p{background:#cdf3ee;border-color:var(--turkuaz)}
+.etiket{display:inline-block;padding:0 8px;margin:2px;border-bottom:3px solid;border-radius:4px}
+#not{min-height:1.6em;margin:10px 0 0;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg viewBox="0 0 150 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#ffd23f"/><path d="M70 2 90 38H50z" fill="#12b8a6"/><rect x="108" y="5" width="30" height="30" fill="none" stroke="#fff" stroke-width="3" transform="rotate(15 123 20)"/></svg>
+<h1>Kuru Gürültü</h1>
+<p>Metnini yapıştır. Klişeleri ve boş kurumsal sözleri renklerle işaretleyeyim.</p>
+</header>
+
+<section>
+<h2><label for="metin">Metnin</label></h2>
+<textarea id="metin" rows="7" placeholder="CV özeti, LinkedIn yazısı veya README metni"></textarea>
+<button id="ornek">Örnek metin koy</button><button id="geri" disabled>Geri al</button><button id="kopya">Metni kopyala</button>
+</section>
+
+<section aria-live="polite">
+<div class="ust"><div id="halka"><b id="skor">0</b></div><div><h2>Saçmalık skoru (100 üzerinden)</h2>
+<span class="etiket k">klişe</span><span class="etiket j">jargon</span><span class="etiket x">X değil Y</span><span class="etiket p">edilgen</span></div></div>
+<p id="not"></p>
+<div id="cikti"></div>
+</section>
+
+<section>
+<h2>Anonim mesaj bırak</h2>
+<form id="mesaj">
+<input type="checkbox" name="botcheck" style="display:none">
+<textarea name="message" rows="3" required aria-label="Mesajın" placeholder="Neyi yanlış işaretledi, ne eksik?"></textarea>
+<button>Anonim gönder</button><p id="sonuc" role="status"></p>
+</form>
+</section>
+<p>Metnin tarayıcından çıkmaz. Skor sabit kurallarla hesaplanır; metni yapay zekanın yazıp yazmadığını göstermez.</p>
+</main>
+<script>
+const ANAHTAR = "c2256cb0-ed8e-461b-b517-9cb9344e9e8b"; // web3forms.com anahtarı
+const $ = id => document.getElementById(id);
+// [kalıp, tür, öneri]. null: elle düzeltilir, "": silinir
+const KURALLAR = [
+ ["tutkulu","k","istekli"],["yenilikçi","k","yeni"],["dinamik","k","hareketli"],["vizyoner","k",""],
+ ["son derece","k","çok"],["günümüz dünyasında","k",""],["çığır açan","k","yeni"],["bir adım öteye","k","ileriye"],
+ ["passionate","k","interested"],["innovative","k","new"],["cutting-edge","k","new"],["game-changing","k","useful"],["delve into","k","look at"],
+ ["sinerji","j","iş birliği"],["katma değer","j","fayda"],["optimize etmek","j","iyileştirmek"],["aksiyon almak","j","harekete geçmek"],
+ ["deneyimlemek","j","denemek"],["implemente etmek","j","uygulamak"],["leverage","j","use"],["utilize","j","use"],["seamless","j","smooth"]
+].map(([s,t,o]) => ({re:new RegExp(`(?<![\\p{L}])${s}(?![\\p{L}])`,"gu"), t, o}));
+KURALLAR.push(
+ {re:/(?<![\p{L}])değil[,;](?= )/gu, t:"x", o:null},
+ {re:/(?<![\p{L}])not (just|only)(?![\p{L}])/gu, t:"x", o:null},
+ {re:/\p{L}+([ıiuü]l|lan|len)(mıştır|miştir|muştur|müştür|maktadır|mektedir)(?![\p{L}])/gu, t:"p", o:null});
+let onceki = null;
+
+// Harf sayısı değişmeden küçült, böylece konumlar aynı kalır
+const kucult = s => s.split("").map(c => c==="İ" ? "i" : c.toLowerCase()).join("");
+
+function bul(metin){
+  const k = kucult(metin), hepsi = [];
+  for(const r of KURALLAR) for(const m of k.matchAll(r.re)) hepsi.push({bas:m.index, son:m.index+m[0].length, t:r.t, o:r.o});
+  hepsi.sort((a,b)=>a.bas-b.bas);
+  let son = 0;
+  return hepsi.filter(h => h.bas>=son && (son=h.son));
+}
+
+function degistir(h){
+  const m = $("metin").value;
+  onceki = m; $("geri").disabled = false;
+  let yeni = h.o, bas = h.bas, bit = h.son;
+  if(yeni && m[bas]!==kucult(m[bas])) yeni = yeni[0].toLocaleUpperCase("tr") + yeni.slice(1);
+  if(!yeni && m[bit]===" ") bit++;
+  $("metin").value = m.slice(0,bas) + yeni + m.slice(bit);
+  tara();
+}
+
+function tara(){
+  const m = $("metin").value, bulunan = bul(m), out = $("cikti");
+  const kelime = m.trim() ? m.trim().split(/\s+/).length : 0;
+  const skor = kelime ? Math.min(100, Math.round(bulunan.length / Math.max(kelime,10) * 400)) : 0;
+  $("skor").textContent = skor;
+  const renk = skor<25 ? "#12b8a6" : skor<60 ? "#ff9f1c" : "#ff4f8b";
+  $("halka").style.background = `conic-gradient(${renk} ${skor*3.6}deg,#e4e1f5 0)`;
+  $("not").textContent = !kelime ? "Başlamak için metnini yaz veya örnek metni koy." :
+    bulunan.length ? `${bulunan.length} yer işaretlendi. Dokunup düzelt.` : "Bu kurallara takılan bir şey yok.";
+  out.replaceChildren();
+  let i = 0;
+  for(const h of bulunan){
+    const b = document.createElement("mark");
+    b.className = h.t; b.textContent = m.slice(h.bas,h.son); b.tabIndex = 0; b.setAttribute("role","button");
+    const sec = () => {
+      if(h.o===null) $("not").textContent = h.t==="x" ? "Karşıtlığı bırak, ne demek istediğini tek cümleyle yaz." : "İşi kimin yaptığını yaz: “yapılmıştır” yerine “yaptım”.";
+      else degistir(h);
+    };
+    b.title = h.o===null ? "Elle düzelt" : h.o ? "Öneri: "+h.o : "Öneri: sil";
+    b.onclick = sec; b.onkeydown = e => { if(e.key==="Enter") sec(); };
+    out.append(m.slice(i,h.bas), b); i = h.son;
+  }
+  out.append(m.slice(i));
+}
+
+$("metin").oninput = () => { onceki=null; $("geri").disabled=true; tara(); };
+$("ornek").onclick = () => { onceki=$("metin").value; $("geri").disabled=false; $("metin").value="Günümüz dünasında tutkulu ve yenilikçi bir geliştiriciyim. Kod değil, deneyim üretiyorum. Projelerde sinerji ve katma değer sağlanmaktadır.".replace("dünasında","dünyasında"); tara(); };
+$("geri").onclick = () => { $("metin").value=onceki; $("geri").disabled=true; tara(); };
+$("kopya").onclick = async () => {
+  try{ await navigator.clipboard.writeText($("metin").value); $("kopya").textContent="Kopyalandı"; }
+  catch{ $("kopya").textContent="Kopyalanamadı, elle seç"; }
+  setTimeout(()=>$("kopya").textContent="Metni kopyala",2000);
+};
+$("mesaj").onsubmit = async e => {
+  e.preventDefault();
+  const s=$("sonuc"), form=e.target;
+  if(ANAHTAR==="ANAHTARIN"){ s.textContent="Mesaj kutusu henüz ayarlanmadı."; return; }
+  s.textContent="Gönderiliyor…";
+  const f=new FormData(form); f.append("access_key",ANAHTAR);
+  try{
+    const r=await fetch("https://api.web3forms.com/submit",{method:"POST",body:f});
+    if(!r.ok) throw 0;
+    form.reset(); s.textContent="Mesajın gönderildi.";
+  }catch{ s.textContent="Gönderilemedi. Tekrar dene."; }
+};
+tara();
+</script>
+</body>
+</html>
